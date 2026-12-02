@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A user-defined rule for routing URLs to specific destinations.
 ///
@@ -33,10 +32,11 @@ import SwiftData
 ///     action: .openInSpace(workSpaceID)
 /// )
 /// ```
-@Model
-final class RoutingRule {
+final class RoutingRule: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     /// Unique identifier for the rule.
-    @Attribute(.unique, .preserveValueOnDeletion) var id: UUID
+    var id: UUID
 
     /// Human-readable name for the rule.
     var name: String

@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// Persisted app shortcut that appears in the favorites grid.
 ///
@@ -19,10 +18,10 @@ import SwiftData
 /// Users can customize the display name and color through Settings:
 /// - `customName`: Overrides `type.displayName`
 /// - `customColor`: Overrides `type.defaultColor`
-@Model
-final class AppShortcut {
+final class AppShortcut: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     /// Unique identifier.
-    @Attribute(.preserveValueOnDeletion)
     var id: UUID
 
     /// Raw value for shortcut type.

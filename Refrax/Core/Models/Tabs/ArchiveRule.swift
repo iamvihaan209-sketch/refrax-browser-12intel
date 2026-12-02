@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A user-defined rule for automatically archiving tabs.
 ///
@@ -41,14 +40,13 @@ import SwiftData
 ///     maxTabCount: 20
 /// )
 /// ```
-@Model
-final class ArchiveRule {
-    #Index<ArchiveRule>([\.isEnabled], [\.priority])
+final class ArchiveRule: StoredRecord {
+    var storeKey: String { id.uuidString }
+
 
     // MARK: - Identity
 
     /// Unique identifier for this rule.
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID
 
     /// User-visible name for the rule.

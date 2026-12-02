@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A user-defined or auto-detected search engine stored in SwiftData.
 ///
@@ -18,9 +17,10 @@ import SwiftData
 /// When browsing sites with search functionality (detected via URL query
 /// parameters or OpenSearch descriptors), Refrax can auto-detect and offer
 /// to add them as custom engines.
-@Model
-final class CustomSearchEngine {
-    @Attribute(.unique, .preserveValueOnDeletion) var id: UUID
+final class CustomSearchEngine: StoredRecord {
+    var storeKey: String { id.uuidString }
+
+    var id: UUID
 
     /// Display name shown in the Command Lens and settings.
     var name: String

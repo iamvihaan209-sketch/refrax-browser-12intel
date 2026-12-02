@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A website's answer to "send you notifications?", keyed by origin.
 ///
@@ -9,19 +8,18 @@ import SwiftData
 ///
 /// Kept on this Mac: macOS authorizes notifications per Mac, and the delivery statistics
 /// change with every notification.
-@Model
-final class WebNotificationPermission {
+final class WebNotificationPermission: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     /// The user's decision.
     enum State: String, Codable, CaseIterable, Sendable {
         case granted
         case denied
     }
 
-    @Attribute(.unique)
     var id: UUID = UUID()
 
     /// The serialized origin (``WebOrigin/string``), e.g. `https://example.com`.
-    @Attribute(.unique)
     var origin: String = ""
 
     var stateRaw: String = State.denied.rawValue

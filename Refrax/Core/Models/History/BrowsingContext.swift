@@ -1,13 +1,12 @@
 import Foundation
-import SwiftData
 
 /// Represents a browsing context (e.g., "Personal", "Work") with isolated cookies and cache
-@Model
-final class BrowsingContext {
+final class BrowsingContext: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     // MARK: - Primary Data
 
     /// Unique identifier
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID
     
     /// Display name of the context

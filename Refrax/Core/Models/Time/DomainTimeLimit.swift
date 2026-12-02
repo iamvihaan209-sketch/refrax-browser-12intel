@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A user-configured daily time limit for a specific domain.
 ///
@@ -25,9 +24,9 @@ import SwiftData
 ///     limit.useSnooze()
 /// }
 /// ```
-@Model
-final class DomainTimeLimit {
-    #Index<DomainTimeLimit>(
+final class DomainTimeLimit: StoredRecord {
+    var storeKey: String { id.uuidString }
+
         [\.domain],
     )
 
@@ -47,13 +46,11 @@ final class DomainTimeLimit {
     // MARK: - Properties
 
     /// Unique identifier for this limit.
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID
 
     /// The registrable domain this limit applies to.
     ///
     /// Uses the same normalization as `DomainTimeEntry` for consistency.
-    @Attribute(.unique)
     var domain: String
 
     /// The daily time limit in seconds.

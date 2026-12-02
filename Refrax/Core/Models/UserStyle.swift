@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import SwiftData
 
 /// A user-defined CSS style applied to matching web pages.
 ///
@@ -26,10 +25,10 @@ import SwiftData
 /// style.domainPatterns = ["github.com", "*.github.com"]
 /// modelContext.insert(style)
 /// ```
-@Model
-final class UserStyle {
+final class UserStyle: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     /// Unique identifier for the style.
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID = UUID()
 
     /// Display name of the style.

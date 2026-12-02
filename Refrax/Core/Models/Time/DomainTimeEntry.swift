@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A record of time spent on a specific domain within a time window.
 ///
@@ -22,9 +21,9 @@ import SwiftData
 ///
 /// - Note: Sessions shorter than 5 seconds are not recorded to avoid noise
 ///   from quick tab switches.
-@Model
-final class DomainTimeEntry {
-    #Index<DomainTimeEntry>(
+final class DomainTimeEntry: StoredRecord {
+    var storeKey: String { id.uuidString }
+
         [\.domain],
         [\.startTime],
         [\.domain, \.startTime],
@@ -33,7 +32,6 @@ final class DomainTimeEntry {
     // MARK: - Properties
 
     /// Unique identifier for this entry.
-    @Attribute(.unique)
     var id: UUID
 
     /// The registrable domain (e.g., "twitter.com", not "mobile.twitter.com").

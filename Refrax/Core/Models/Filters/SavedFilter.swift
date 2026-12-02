@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// Represents a saved filter configuration for filtering tabs.
 ///
@@ -15,14 +14,13 @@ import SwiftData
 /// ## Extensibility
 /// The model is designed to accommodate future filter conditions by adding new
 /// Boolean properties for each condition type.
-@Model
-final class SavedFilter {
-    #Index<SavedFilter>([\.createdAt], [\.lastUsed])
+final class SavedFilter: StoredRecord {
+    var storeKey: String { id.uuidString }
+
 
     // MARK: - Properties
 
     /// Unique identifier for the filter
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID
     
     /// User-visible name for the saved filter

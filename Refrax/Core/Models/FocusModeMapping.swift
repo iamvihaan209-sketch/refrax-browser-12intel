@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// Maps a macOS Focus Mode to browser behavior.
 ///
@@ -18,12 +17,12 @@ import SwiftData
 /// mapping.targetSpaceID = workSpace.id
 /// mapping.restrictedDomains = ["reddit.com", "twitter.com"]
 /// ```
-@Model
-final class FocusModeMapping {
+final class FocusModeMapping: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     // MARK: - Identity
 
     /// Unique identifier for this mapping.
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID
 
     /// System identifier for the Focus Mode (e.g., "com.apple.focus.work").

@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 import WebKit
 
 // TODO: Wire remaining SiteSettings to WebPage/WebView configuration:
@@ -30,21 +29,19 @@ import WebKit
 ///
 /// - Note: Currently only some settings are wired to WebView. Reader mode and
 ///   per-site content blocker toggling still need to be applied during navigation.
-@Model
-final class SiteSettings {
-    #Index<SiteSettings>([\.domain])
+final class SiteSettings: StoredRecord {
+    var storeKey: String { id.uuidString }
+
 
     // MARK: - Identity
 
     /// Stable identifier for sync.
-    @Attribute(.preserveValueOnDeletion)
     var id: UUID = UUID()
 
     /// Domain this settings applies to.
     ///
     /// Should be a registrable domain (e.g., "example.com") or
     /// a specific subdomain (e.g., "app.example.com").
-    @Attribute(.unique)
     var domain: String
 
     // MARK: - Content Settings

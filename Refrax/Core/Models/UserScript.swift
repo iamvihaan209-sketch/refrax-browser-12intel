@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import SwiftData
 
 /// A user-installed JavaScript script that runs on matching web pages.
 ///
@@ -28,12 +27,12 @@ import SwiftData
 /// let script = try UserScript.create(from: source, sourceURL: url)
 /// modelContext.insert(script)
 /// ```
-@Model
-final class UserScript {
+final class UserScript: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     // MARK: - Identity
 
     /// Unique identifier for the script.
-    @Attribute(.unique, .preserveValueOnDeletion)
     var id: UUID = UUID()
 
     /// Display name from @name metadata.
