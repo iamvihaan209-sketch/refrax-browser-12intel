@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// A cached favicon for a website domain.
 ///
@@ -29,17 +28,13 @@ import SwiftData
 /// let tabIcon = favicon?.smallImage  // For tab bar
 /// let favoriteIcon = favicon?.largeImage  // For favorites
 /// ```
-@Model
-final class CachedFavicon {
-    #Index<CachedFavicon>([\.host], [\.lastFetched])
-
+final class CachedFavicon: StoredRecord {
     // MARK: - Properties
 
     /// The domain this favicon belongs to.
     ///
     /// Stored as the URL host (e.g., "apple.com", "developer.apple.com").
     /// Subdomains are treated as separate entries since they may have different favicons.
-    @Attribute(.unique)
     var host: String
 
     /// Small favicon image data (64px for 32pt @ 2x retina).
@@ -76,6 +71,8 @@ final class CachedFavicon {
     static let largeSize: CGFloat = 180
 
     // MARK: - Initialization
+
+    var storeKey: String { host }
 
     /// Creates a new cached favicon entry.
     ///

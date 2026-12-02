@@ -1,7 +1,10 @@
 import Foundation
 
 /// A record that a `JSONStore` can save: it has a stable identity and can be encoded.
-protocol StoredRecord: Codable, Identifiable where ID == UUID {}
+protocol StoredRecord: Codable {
+    /// Stable key that identifies the record (a UUID string, or a natural key such as a host).
+    var storeKey: String { get }
+}
 
 /// File-backed store for one record type, used on macOS versions without SwiftData.
 ///
@@ -31,15 +34,15 @@ final class JSONStore<Record: StoredRecord> {
         records.first(where: predicate)
     }
 
-    func record(id: UUID) -> Record? {
-        records.first { $0.id == id }
+    func record(key: String) -> Record? {
+        records.first { $0.storeKey == key }
     }
 
     // MARK: - Writes
 
     /// Inserts a new record, or replaces the existing one with the same id.
     func upsert(_ record: Record) {
-        if let index = records.firstIndex(where: { $0.id == record.id }) {
+        if let index = records.firstIndex(where: { $0.storeKey == record.storeKey }) {
             records[index] = record
         } else {
             records.append(record)
@@ -47,8 +50,8 @@ final class JSONStore<Record: StoredRecord> {
         save()
     }
 
-    func delete(id: UUID) {
-        records.removeAll { $0.id == id }
+    func delete(key: String) {
+        records.removeAll { $0.storeKey == key }
         save()
     }
 
