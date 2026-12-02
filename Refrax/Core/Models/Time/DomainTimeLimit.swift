@@ -27,9 +27,6 @@ import Foundation
 final class DomainTimeLimit: StoredRecord {
     var storeKey: String { id.uuidString }
 
-        [\.domain],
-    )
-
     // MARK: - Constants
 
     /// Maximum number of snooze extensions allowed per rolling 24-hour window.

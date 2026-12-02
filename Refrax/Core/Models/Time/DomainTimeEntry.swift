@@ -24,11 +24,6 @@ import Foundation
 final class DomainTimeEntry: StoredRecord {
     var storeKey: String { id.uuidString }
 
-        [\.domain],
-        [\.startTime],
-        [\.domain, \.startTime],
-    )
-
     // MARK: - Properties
 
     /// Unique identifier for this entry.
