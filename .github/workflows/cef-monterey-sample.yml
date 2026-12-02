@@ -1,0 +1,52 @@
+name: CEF 150 sample for Monterey
+
+on:
+  push:
+    branches: [cef-monterey-sample]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build cefsimple for macOS 12 Intel
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps:
+      - name: Download CEF 150 (macOS x64)
+        run: |
+          curl -fL --retry 3 -o cef.tar.bz2 \
+            "https://cef-builds.spotifycdn.com/cef_binary_150.0.21%2Bga61e9a5%2Bchromium-150.0.7871.255_macosx64.tar.bz2"
+          tar -xjf cef.tar.bz2
+          mv cef_binary_* cef
+
+      - name: Configure CMake (Xcode generator, deployment target 12.0)
+        run: |
+          mkdir -p cef/build
+          cd cef/build
+          cmake -G "Xcode" \
+            -DPROJECT_ARCH="x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DUSE_SANDBOX=OFF \
+            ..
+
+      - name: Build cefsimple
+        run: |
+          cd cef/build
+          xcodebuild -project cef.xcodeproj -target cefsimple -configuration Release \
+            MACOSX_DEPLOYMENT_TARGET=12.0 ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO build
+
+      - name: Find built app
+        id: find
+        run: |
+          APP=$(find cef/build -name 'cefsimple.app' -type d -maxdepth 8 | head -1)
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
+          echo "Found: $APP"
+          test -n "$APP"
+          lipo -info "$APP/Contents/MacOS/cefsimple" || true
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist" || true
+
+      - name: Upload cefsimple.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: cefsimple-monterey-x86_64
+          path: ${{ steps.find.outputs.app }}
+          if-no-files-found: error
