@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 import UniformTypeIdentifiers
 
 /// Represents a file download with progress tracking and persistence.
@@ -34,12 +33,12 @@ import UniformTypeIdentifiers
 /// - App restart (if resume data is persisted)
 ///
 /// Resume data is stored in `resumeData` and used by `URLSession.downloadTask(withResumeData:)`.
-@Model
-final class Download {
+final class Download: StoredRecord {
+    var storeKey: String { id.uuidString }
+
     // MARK: - Identity
 
     /// Unique identifier for this download.
-    @Attribute(.unique)
     var id: UUID
 
     // MARK: - Source
@@ -95,13 +94,11 @@ final class Download {
     /// Updated ~60 times/second during download. Not persisted to avoid
     /// constant SwiftData dirty tracking. Use `bytesReceived` computed
     /// property for the effective value.
-    @Transient
     var liveBytesReceived: Int64 = 0
 
     /// Current download speed in bytes per second (in-memory only).
     ///
     /// Only meaningful during active download. Reset to 0 on pause/complete.
-    @Transient
     var liveBytesPerSecond: Double = 0
 
     // MARK: - Computed Progress

@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 /// Persistent storage entry for GM_* API values.
 ///
@@ -19,10 +18,10 @@ import SwiftData
 /// let entry = UserScriptStorage(namespace: "example.com", key: "config")
 /// entry.setValue(["theme": "dark", "fontSize": 14])
 /// ```
-@Model
-final class UserScriptStorage {
+final class UserScriptStorage: StoredRecord {
+    var storeKey: String { id }
+
     /// Compound key for uniqueness: "{namespace}:{key}"
-    @Attribute(.unique)
     var id: String
 
     /// Script namespace this storage belongs to.
