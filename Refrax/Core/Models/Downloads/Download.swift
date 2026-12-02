@@ -108,7 +108,6 @@ final class Download: StoredRecord {
         // Explicit observation tracking — @Transient properties don't get
         // auto-generated observation getters from @Model, so views reading
         // this computed property wouldn't be notified of live progress changes.
-        access(keyPath: \.liveBytesReceived)
         return state == .downloading ? liveBytesReceived : persistedBytesReceived
     }
 
@@ -116,7 +115,6 @@ final class Download: StoredRecord {
     ///
     /// Returns live speed during download, 0 otherwise.
     var bytesPerSecond: Double {
-        access(keyPath: \.liveBytesPerSecond)
         return state == .downloading ? liveBytesPerSecond : 0
     }
 
@@ -362,14 +360,10 @@ final class Download: StoredRecord {
     /// `@Transient` properties don't get auto-generated observation setters.
     func updateLiveProgress(bytesReceived: Int64, totalBytes: Int64?, bytesPerSecond: Double) {
         if liveBytesReceived != bytesReceived {
-            withMutation(keyPath: \.liveBytesReceived) {
-                liveBytesReceived = bytesReceived
-            }
+                            liveBytesReceived = bytesReceived
         }
         if liveBytesPerSecond != bytesPerSecond {
-            withMutation(keyPath: \.liveBytesPerSecond) {
-                liveBytesPerSecond = bytesPerSecond
-            }
+                            liveBytesPerSecond = bytesPerSecond
         }
         // totalBytes rarely changes and is already persisted, so update it
         if self.totalBytes != totalBytes {
