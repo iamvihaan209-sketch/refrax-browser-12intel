@@ -14,11 +14,13 @@
 #include "include/wrapper/cef_helpers.h"
 #include "include/wrapper/cef_library_loader.h"
 
-static const CGFloat kNavHeight = 36;
+static const CGFloat kNavHeight = 72;  // nav row + address bar, top of sidebar
 static const char* kNewTabURL = "https://www.google.com";
 
 static NSView* g_bar = nil;      // vertical tab sidebar
 static NSButton* g_new_button = nil;
+static NSButton* g_downloads = nil;
+static NSButton* g_spaces = nil;
 static NSView* g_root = nil;
 static BOOL g_sidebar_visible = YES;
 static const CGFloat kSidebarWidth = 220;
@@ -52,6 +54,9 @@ static void OpenTab(const char* url);
 - (void)submitAddress:(id)sender;
 - (void)focusAddress:(id)sender;
 - (void)toggleSidebar:(id)sender;
+- (void)showDownloads:(id)sender;
+- (void)showSpaces:(id)sender;
+- (void)popUpNote:(NSString*)text from:(NSView*)anchor;
 @end
 
 @implementation RefraxTabBar
@@ -130,6 +135,22 @@ static void OpenTab(const char* url);
 - (void)toggleSidebar:(id)sender {
   g_sidebar_visible = !g_sidebar_visible;
   LayoutChrome();
+}
+
+- (void)showDownloads:(id)sender {
+  [self popUpNote:@"No downloads yet" from:sender];
+}
+
+- (void)showSpaces:(id)sender {
+  [self popUpNote:@"Spaces are coming soon" from:sender];
+}
+
+- (void)popUpNote:(NSString*)text from:(NSView*)anchor {
+  NSMenu* menu = [[NSMenu alloc] init];
+  [menu addItemWithTitle:text action:nil keyEquivalent:@""];
+  [menu popUpMenuPositioningItem:nil
+                      atLocation:NSMakePoint(0, anchor.bounds.size.height + 4)
+                          inView:anchor];
 }
 @end
 
@@ -211,25 +232,34 @@ static CefRefPtr<CefBrowser> ActiveBrowser() {
 static void LayoutTabBar() {
   CGFloat top = g_bar.bounds.size.height;
   CGFloat width = g_bar.bounds.size.width;
-  g_new_button.frame = NSMakeRect(8, top - 40, width - 16, 30);
-  CGFloat y = top - 80;
+  // Tabs sit below the nav row and address bar.
+  g_new_button.frame = NSMakeRect(8, top - kNavHeight - 38, width - 16, 30);
+  CGFloat y = top - kNavHeight - 78;
   for (NSNumber* key in g_order) {
     NSButton* button = g_buttons[key];
     button.frame = NSMakeRect(8, y, width - 16, 30);
     y -= 36;
   }
+  // Arc-style footer: Downloads bottom-left, Spaces bottom-right.
+  g_downloads.frame = NSMakeRect(8, 8, 110, 28);
+  g_spaces.frame = NSMakeRect(width - 118, 8, 110, 28);
 }
 
-// Positions the sidebar, nav row and content for the current window size.
+// Sidebar on the left (nav row at its top, footer at its bottom), content
+// on the right. With the sidebar hidden, the nav row spans the window top.
 static void LayoutChrome() {
   NSRect b = g_root.bounds;
   CGFloat sw = g_sidebar_visible ? kSidebarWidth : 0;
   g_bar.hidden = !g_sidebar_visible;
   g_bar.frame = NSMakeRect(0, 0, sw, b.size.height);
-  g_nav.frame = NSMakeRect(sw, b.size.height - kNavHeight, b.size.width - sw,
-                           kNavHeight);
-  g_content.frame = NSMakeRect(sw, 0, b.size.width - sw,
-                               b.size.height - kNavHeight);
+  g_nav.frame = NSMakeRect(0, b.size.height - kNavHeight,
+                           g_sidebar_visible ? sw : b.size.width, kNavHeight);
+  if (g_sidebar_visible) {
+    g_content.frame = NSMakeRect(sw, 0, b.size.width - sw, b.size.height);
+  } else {
+    g_content.frame = NSMakeRect(0, 0, b.size.width,
+                                 b.size.height - kNavHeight);
+  }
   LayoutTabBar();
 }
 
@@ -419,14 +449,16 @@ int main(int argc, char* argv[]) {
     [window setDelegate:window_delegate];
 
     NSView* root = window.contentView;
-    NSRect rb = root.bounds;
     g_root = root;
+    RefraxTabBar* actions = [RefraxTabBar shared];
+
+    // Sidebar: the whole left column.
     g_bar = [[NSView alloc] initWithFrame:NSZeroRect];
     g_bar.wantsLayer = YES;
     g_bar.layer.backgroundColor = [NSColor controlBackgroundColor].CGColor;
-    g_nav = [[NSView alloc] initWithFrame:NSZeroRect];
 
-    RefraxTabBar* actions = [RefraxTabBar shared];
+    // Nav row and address bar at the top of the sidebar.
+    g_nav = [[NSView alloc] initWithFrame:NSZeroRect];
     CGFloat x = 8;
     NSArray* navButtons = @[ @[ @"<", @"goBack:" ], @[ @">", @"goForward:" ],
                              @[ @"R", @"reload:" ] ];
@@ -434,13 +466,11 @@ int main(int argc, char* argv[]) {
       NSButton* b = [NSButton buttonWithTitle:spec[0] target:actions
                                        action:NSSelectorFromString(spec[1])];
       b.bezelStyle = NSBezelStyleRecessed;
-      b.frame = NSMakeRect(x, (kNavHeight - 24) / 2, 32, 24);
+      b.frame = NSMakeRect(x, 40, 32, 24);
       [g_nav addSubview:b];
       x += 38;
     }
-    g_address = [[NSTextField alloc]
-        initWithFrame:NSMakeRect(x + 4, (kNavHeight - 24) / 2,
-                                 rb.size.width - x - 12, 24)];
+    g_address = [[NSTextField alloc] initWithFrame:NSMakeRect(8, 8, 200, 24)];
     g_address.autoresizingMask = NSViewWidthSizable;
     g_address.placeholderString = @"Search or enter address";
     g_address.target = actions;
@@ -457,8 +487,20 @@ int main(int argc, char* argv[]) {
                                       action:@selector(newTab:)];
     g_new_button.bezelStyle = NSBezelStyleRecessed;
     [g_bar addSubview:g_new_button];
-    LayoutChrome();
 
+    g_downloads = [NSButton buttonWithTitle:@"Downloads"
+                                     target:actions
+                                     action:@selector(showDownloads:)];
+    g_downloads.bezelStyle = NSBezelStyleRecessed;
+    [g_bar addSubview:g_downloads];
+
+    g_spaces = [NSButton buttonWithTitle:@"Spaces"
+                                  target:actions
+                                  action:@selector(showSpaces:)];
+    g_spaces.bezelStyle = NSBezelStyleRecessed;
+    [g_bar addSubview:g_spaces];
+
+    LayoutChrome();
     BuildMenu();
     [window makeKeyAndOrderFront:nil];
 
