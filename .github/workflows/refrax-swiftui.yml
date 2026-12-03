@@ -1,0 +1,74 @@
+name: Refrax SwiftUI on CEF (macOS 12 Intel)
+
+on:
+  push:
+    branches: [refrax-swiftui]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Refrax.app
+    runs-on: macos-26-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download CEF 150 (macOS x64)
+        run: |
+          curl -fL --retry 3 -o cef.tar.bz2 \
+            "https://cef-builds.spotifycdn.com/cef_binary_150.0.21%2Bga61e9a5%2Bchromium-150.0.7871.255_macosx64.tar.bz2"
+          tar -xjf cef.tar.bz2
+          mv cef_binary_* cef
+
+      - name: Build CEF wrapper and cefsimple (produces framework and helpers)
+        run: |
+          mkdir -p cef/build && cd cef/build
+          cmake -G "Xcode" -DPROJECT_ARCH="x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DUSE_SANDBOX=OFF ..
+          xcodebuild -project cef.xcodeproj -target cefsimple -configuration Release \
+            MACOSX_DEPLOYMENT_TARGET=12.0 ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO build
+          ls -la libcef_dll_wrapper/Release/libcef_dll_wrapper.a
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd refrax-swiftui && xcodegen generate
+
+      - name: Build Refrax (SwiftUI)
+        run: |
+          cd refrax-swiftui
+          xcodebuild -project Refrax.xcodeproj -scheme Refrax -configuration Release \
+            -derivedDataPath "$GITHUB_WORKSPACE/build" \
+            MACOSX_DEPLOYMENT_TARGET=12.0 ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CEF_DIR="$GITHUB_WORKSPACE/cef" build
+
+      - name: Assemble Refrax.app (CEF framework and renamed helpers)
+        run: |
+          APP=$(find "$GITHUB_WORKSPACE/build" -name 'Refrax.app' -type d | head -1)
+          echo "App: $APP"
+          FW="$APP/Contents/Frameworks"
+          mkdir -p "$FW"
+          cp -R "$GITHUB_WORKSPACE/cef/build/tests/cefsimple/Release/cefsimple.app/Contents/Frameworks/." "$FW/"
+          cd "$FW"
+          for helper in cefsimple\ Helper*.app; do
+            [ -e "$helper" ] || continue
+            new="${helper/cefsimple/Refrax}"
+            mv "$helper" "$new"
+            exe_old=$(basename "$helper" .app)
+            exe_new="${exe_old/cefsimple/Refrax}"
+            mv "$new/Contents/MacOS/$exe_old" "$new/Contents/MacOS/$exe_new"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $exe_new" "$new/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleName $exe_new" "$new/Contents/Info.plist" || true
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $exe_new" "$new/Contents/Info.plist" || true
+          done
+          ls "$FW"
+          mkdir -p "$GITHUB_WORKSPACE/out" && cp -R "$APP" "$GITHUB_WORKSPACE/out/"
+          lipo -info "$GITHUB_WORKSPACE/out/Refrax.app/Contents/MacOS/Refrax"
+
+      - name: Upload Refrax.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Refrax-monterey-x86_64
+          path: out/Refrax.app
+          if-no-files-found: error
