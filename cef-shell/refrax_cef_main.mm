@@ -14,8 +14,6 @@
 #include "include/wrapper/cef_helpers.h"
 #include "include/wrapper/cef_library_loader.h"
 
-static const CGFloat kBarHeight = 36;
-static const CGFloat kTabWidth = 150;
 static const CGFloat kNavHeight = 36;
 static const char* kNewTabURL = "https://www.google.com";
 
