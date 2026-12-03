@@ -16,9 +16,13 @@
 
 static const CGFloat kBarHeight = 36;
 static const CGFloat kTabWidth = 150;
+static const CGFloat kNavHeight = 36;
 static const char* kNewTabURL = "https://www.google.com";
 
 static NSView* g_bar = nil;      // tab strip
+static NSView* g_nav = nil;      // back/forward/reload + address bar
+static NSTextField* g_address = nil;
+static NSMutableDictionary<NSNumber*, NSString*>* g_urls = nil;
 static NSView* g_content = nil;  // area holding one visible browser view
 static NSMutableArray<NSNumber*>* g_order = nil;
 static NSMutableDictionary<NSNumber*, NSView*>* g_views = nil;
@@ -30,6 +34,7 @@ static int g_active_id = 0;
 static void ActivateTab(int id);
 static void RemoveTab(int id);
 static void LayoutTabBar();
+static CefRefPtr<CefBrowser> ActiveBrowser();
 static void OpenTab(const char* url);
 
 // Tab bar actions.
@@ -38,6 +43,11 @@ static void OpenTab(const char* url);
 - (void)newTab:(id)sender;
 - (void)closeTab:(id)sender;
 - (void)selectTab:(id)sender;
+- (void)goBack:(id)sender;
+- (void)goForward:(id)sender;
+- (void)reload:(id)sender;
+- (void)submitAddress:(id)sender;
+- (void)focusAddress:(id)sender;
 @end
 
 @implementation RefraxTabBar
@@ -63,6 +73,54 @@ static void OpenTab(const char* url);
 
 - (void)selectTab:(id)sender {
   ActivateTab((int)[sender tag]);
+}
+
+- (void)goBack:(id)sender {
+  CefRefPtr<CefBrowser> b = ActiveBrowser();
+  if (b) b->GoBack();
+}
+
+- (void)goForward:(id)sender {
+  CefRefPtr<CefBrowser> b = ActiveBrowser();
+  if (b) b->GoForward();
+}
+
+- (void)reload:(id)sender {
+  CefRefPtr<CefBrowser> b = ActiveBrowser();
+  if (b) b->Reload();
+}
+
+// Turns typed text into a URL: a bare host gets https://, anything with
+// spaces or no dot becomes a Google search.
+- (void)submitAddress:(id)sender {
+  NSString* text = [[g_address stringValue]
+      stringByTrimmingCharactersInSet:[NSCharacterSet
+                                          whitespaceAndNewlineCharacterSet]];
+  if (text.length == 0) return;
+
+  NSString* target = nil;
+  if ([text hasPrefix:@"http://"] || [text hasPrefix:@"https://"] ||
+      [text hasPrefix:@"file://"]) {
+    target = text;
+  } else if ([text rangeOfString:@" "].location == NSNotFound &&
+             [text rangeOfString:@"."].location != NSNotFound) {
+    target = [@"https://" stringByAppendingString:text];
+  } else {
+    NSString* query = [text stringByAddingPercentEncodingWithAllowedCharacters:
+                               [NSCharacterSet URLQueryAllowedCharacterSet]];
+    target = [@"https://www.google.com/search?q=" stringByAppendingString:query];
+  }
+
+  CefRefPtr<CefBrowser> b = ActiveBrowser();
+  if (b) {
+    CefRefPtr<CefFrame> frame = b->GetMainFrame();
+    frame->LoadURL(target.UTF8String);
+  }
+}
+
+- (void)focusAddress:(id)sender {
+  [g_address.window makeFirstResponder:g_address];
+  [g_address selectText:nil];
 }
 @end
 
@@ -97,6 +155,19 @@ class RefraxClient : public CefClient,
     }
   }
 
+  void OnAddressChange(CefRefPtr<CefBrowser> browser,
+                       CefRefPtr<CefFrame> frame,
+                       const CefString& url) override {
+    CEF_REQUIRE_UI_THREAD();
+    if (!frame->IsMain()) return;
+    std::string utf8(url);
+    NSString* value = [NSString stringWithUTF8String:utf8.c_str()];
+    g_urls[@(id_)] = value;
+    if (id_ == g_active_id) {
+      g_address.stringValue = value;
+    }
+  }
+
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override {
     CEF_REQUIRE_UI_THREAD();
     RemoveTab(id_);
@@ -121,6 +192,12 @@ class RefraxApp : public CefApp, public CefBrowserProcessHandler {
 
   IMPLEMENT_REFCOUNTING(RefraxApp);
 };
+
+static CefRefPtr<CefBrowser> ActiveBrowser() {
+  auto it = g_browsers.find(g_active_id);
+  if (it == g_browsers.end()) return CefRefPtr<CefBrowser>();
+  return it->second;
+}
 
 static void LayoutTabBar() {
   CGFloat x = 8;
@@ -148,6 +225,7 @@ static void OpenTab(const char* url) {
   [g_bar addSubview:button];
 
   [g_order addObject:key];
+  g_urls[key] = @"";
   g_views[key] = view;
   g_buttons[key] = button;
   LayoutTabBar();
@@ -167,6 +245,7 @@ static void OpenTab(const char* url) {
 
 static void ActivateTab(int id) {
   g_active_id = id;
+  g_address.stringValue = g_urls[@(id)] ?: @"";
   for (NSNumber* key in g_order) {
     int k = key.intValue;
     BOOL active = (k == id);
@@ -190,6 +269,7 @@ static void RemoveTab(int id) {
   [g_views removeObjectForKey:key];
   [g_buttons removeObjectForKey:key];
   [g_order removeObject:key];
+  [g_urls removeObjectForKey:key];
   g_browsers.erase(id);
 
   // Defer removal so CEF finishes tearing down the browser view first.
@@ -266,6 +346,10 @@ static void BuildMenu() {
                                              action:@selector(closeTab:)
                                       keyEquivalent:@"w"];
   closeItem.target = [RefraxTabBar shared];
+  NSMenuItem* addressItem = [tabMenu addItemWithTitle:@"Focus Address Bar"
+                                               action:@selector(focusAddress:)
+                                        keyEquivalent:@"l"];
+  addressItem.target = [RefraxTabBar shared];
   [tabItem setSubmenu:tabMenu];
 
   [NSApp setMainMenu:mainMenu];
@@ -286,6 +370,7 @@ int main(int argc, char* argv[]) {
     g_order = [NSMutableArray array];
     g_views = [NSMutableDictionary dictionary];
     g_buttons = [NSMutableDictionary dictionary];
+    g_urls = [NSMutableDictionary dictionary];
 
     NSUInteger style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                        NSWindowStyleMaskResizable |
@@ -306,11 +391,38 @@ int main(int argc, char* argv[]) {
         initWithFrame:NSMakeRect(0, rb.size.height - kBarHeight, rb.size.width,
                                  kBarHeight)];
     g_bar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    g_nav = [[NSView alloc]
+        initWithFrame:NSMakeRect(0, rb.size.height - kBarHeight - kNavHeight,
+                                 rb.size.width, kNavHeight)];
+    g_nav.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+
+    RefraxTabBar* actions = [RefraxTabBar shared];
+    CGFloat x = 8;
+    NSArray* navButtons = @[ @[ @"<", @"goBack:" ], @[ @">", @"goForward:" ],
+                             @[ @"R", @"reload:" ] ];
+    for (NSArray* spec in navButtons) {
+      NSButton* b = [NSButton buttonWithTitle:spec[0] target:actions
+                                       action:NSSelectorFromString(spec[1])];
+      b.bezelStyle = NSBezelStyleRecessed;
+      b.frame = NSMakeRect(x, (kNavHeight - 24) / 2, 32, 24);
+      [g_nav addSubview:b];
+      x += 38;
+    }
+    g_address = [[NSTextField alloc]
+        initWithFrame:NSMakeRect(x + 4, (kNavHeight - 24) / 2,
+                                 rb.size.width - x - 12, 24)];
+    g_address.autoresizingMask = NSViewWidthSizable;
+    g_address.placeholderString = @"Search or enter address";
+    g_address.target = actions;
+    g_address.action = @selector(submitAddress:);
+    [g_nav addSubview:g_address];
+
     g_content = [[NSView alloc]
         initWithFrame:NSMakeRect(0, 0, rb.size.width,
-                                 rb.size.height - kBarHeight)];
+                                 rb.size.height - kBarHeight - kNavHeight)];
     g_content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [root addSubview:g_bar];
+    [root addSubview:g_nav];
     [root addSubview:g_content];
 
     BuildMenu();
