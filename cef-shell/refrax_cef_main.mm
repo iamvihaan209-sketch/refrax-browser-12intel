@@ -19,7 +19,11 @@ static const CGFloat kTabWidth = 150;
 static const CGFloat kNavHeight = 36;
 static const char* kNewTabURL = "https://www.google.com";
 
-static NSView* g_bar = nil;      // tab strip
+static NSView* g_bar = nil;      // vertical tab sidebar
+static NSButton* g_new_button = nil;
+static NSView* g_root = nil;
+static BOOL g_sidebar_visible = YES;
+static const CGFloat kSidebarWidth = 220;
 static NSView* g_nav = nil;      // back/forward/reload + address bar
 static NSTextField* g_address = nil;
 static NSMutableDictionary<NSNumber*, NSString*>* g_urls = nil;
@@ -34,6 +38,7 @@ static int g_active_id = 0;
 static void ActivateTab(int id);
 static void RemoveTab(int id);
 static void LayoutTabBar();
+static void LayoutChrome();
 static CefRefPtr<CefBrowser> ActiveBrowser();
 static void OpenTab(const char* url);
 
@@ -48,6 +53,7 @@ static void OpenTab(const char* url);
 - (void)reload:(id)sender;
 - (void)submitAddress:(id)sender;
 - (void)focusAddress:(id)sender;
+- (void)toggleSidebar:(id)sender;
 @end
 
 @implementation RefraxTabBar
@@ -121,6 +127,11 @@ static void OpenTab(const char* url);
 - (void)focusAddress:(id)sender {
   [g_address.window makeFirstResponder:g_address];
   [g_address selectText:nil];
+}
+
+- (void)toggleSidebar:(id)sender {
+  g_sidebar_visible = !g_sidebar_visible;
+  LayoutChrome();
 }
 @end
 
@@ -200,12 +211,28 @@ static CefRefPtr<CefBrowser> ActiveBrowser() {
 }
 
 static void LayoutTabBar() {
-  CGFloat x = 8;
+  CGFloat top = g_bar.bounds.size.height;
+  CGFloat width = g_bar.bounds.size.width;
+  g_new_button.frame = NSMakeRect(8, top - 40, width - 16, 30);
+  CGFloat y = top - 80;
   for (NSNumber* key in g_order) {
     NSButton* button = g_buttons[key];
-    button.frame = NSMakeRect(x, (kBarHeight - 24) / 2, kTabWidth, 24);
-    x += kTabWidth + 6;
+    button.frame = NSMakeRect(8, y, width - 16, 30);
+    y -= 36;
   }
+}
+
+// Positions the sidebar, nav row and content for the current window size.
+static void LayoutChrome() {
+  NSRect b = g_root.bounds;
+  CGFloat sw = g_sidebar_visible ? kSidebarWidth : 0;
+  g_bar.hidden = !g_sidebar_visible;
+  g_bar.frame = NSMakeRect(0, 0, sw, b.size.height);
+  g_nav.frame = NSMakeRect(sw, b.size.height - kNavHeight, b.size.width - sw,
+                           kNavHeight);
+  g_content.frame = NSMakeRect(sw, 0, b.size.width - sw,
+                               b.size.height - kNavHeight);
+  LayoutTabBar();
 }
 
 static void OpenTab(const char* url) {
@@ -322,6 +349,10 @@ static void RemoveTab(int id) {
 - (void)windowWillClose:(NSNotification*)notification {
   CefQuitMessageLoop();
 }
+
+- (void)windowDidResize:(NSNotification*)notification {
+  LayoutChrome();
+}
 @end
 
 static void BuildMenu() {
@@ -350,6 +381,10 @@ static void BuildMenu() {
                                                action:@selector(focusAddress:)
                                         keyEquivalent:@"l"];
   addressItem.target = [RefraxTabBar shared];
+  NSMenuItem* sidebarItem = [tabMenu addItemWithTitle:@"Toggle Sidebar"
+                                               action:@selector(toggleSidebar:)
+                                        keyEquivalent:@"b"];
+  sidebarItem.target = [RefraxTabBar shared];
   [tabItem setSubmenu:tabMenu];
 
   [NSApp setMainMenu:mainMenu];
@@ -387,14 +422,11 @@ int main(int argc, char* argv[]) {
 
     NSView* root = window.contentView;
     NSRect rb = root.bounds;
-    g_bar = [[NSView alloc]
-        initWithFrame:NSMakeRect(0, rb.size.height - kBarHeight, rb.size.width,
-                                 kBarHeight)];
-    g_bar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-    g_nav = [[NSView alloc]
-        initWithFrame:NSMakeRect(0, rb.size.height - kBarHeight - kNavHeight,
-                                 rb.size.width, kNavHeight)];
-    g_nav.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    g_root = root;
+    g_bar = [[NSView alloc] initWithFrame:NSZeroRect];
+    g_bar.wantsLayer = YES;
+    g_bar.layer.backgroundColor = [NSColor controlBackgroundColor].CGColor;
+    g_nav = [[NSView alloc] initWithFrame:NSZeroRect];
 
     RefraxTabBar* actions = [RefraxTabBar shared];
     CGFloat x = 8;
@@ -417,13 +449,17 @@ int main(int argc, char* argv[]) {
     g_address.action = @selector(submitAddress:);
     [g_nav addSubview:g_address];
 
-    g_content = [[NSView alloc]
-        initWithFrame:NSMakeRect(0, 0, rb.size.width,
-                                 rb.size.height - kBarHeight - kNavHeight)];
-    g_content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    g_content = [[NSView alloc] initWithFrame:NSZeroRect];
     [root addSubview:g_bar];
     [root addSubview:g_nav];
     [root addSubview:g_content];
+
+    g_new_button = [NSButton buttonWithTitle:@"+ New Tab"
+                                      target:actions
+                                      action:@selector(newTab:)];
+    g_new_button.bezelStyle = NSBezelStyleRecessed;
+    [g_bar addSubview:g_new_button];
+    LayoutChrome();
 
     BuildMenu();
     [window makeKeyAndOrderFront:nil];
