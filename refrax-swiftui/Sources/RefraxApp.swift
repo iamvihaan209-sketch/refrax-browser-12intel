@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // Hosts one CEF browser view inside the SwiftUI window.
 struct BrowserView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
-        return RefraxCEF.createBrowserView(url: "https://www.google.com")
+        return RefraxCEF.createBrowserView(withURL: "https://www.google.com")
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {}
