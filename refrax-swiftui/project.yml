@@ -1,0 +1,36 @@
+name: Refrax
+options:
+  bundleIdPrefix: org.refrax
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "12.0"
+    ARCHS: x86_64
+    ONLY_ACTIVE_ARCH: NO
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_VERSION: "5.0"
+    CLANG_ENABLE_OBJC_ARC: YES
+    CEF_DIR: ""
+    HEADER_SEARCH_PATHS: "$(CEF_DIR) $(CEF_DIR)/include"
+    FRAMEWORK_SEARCH_PATHS: "$(CEF_DIR)/Release"
+    LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
+    OTHER_LDFLAGS: "-ObjC -lc++ $(CEF_DIR)/build/libcef_dll_wrapper/Release/libcef_dll_wrapper.a -framework \"Chromium Embedded Framework\""
+    SWIFT_OBJC_BRIDGING_HEADER: Sources/Refrax-Bridging-Header.h
+targets:
+  Refrax:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleName: Refrax
+        CFBundleDisplayName: Refrax
+        CFBundleExecutable: Refrax
+        CFBundleIdentifier: org.refrax.browser
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "12.0"
+        NSPrincipalClass: RefraxApplication
+        NSHighResolutionCapable: true
