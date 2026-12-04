@@ -66,6 +66,23 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out" && cp -R "$APP" "$GITHUB_WORKSPACE/out/"
           lipo -info "$GITHUB_WORKSPACE/out/Refrax.app/Contents/MacOS/Refrax"
 
+      - name: Slim Refrax.app under 1 GB
+        run: |
+          APP="$GITHUB_WORKSPACE/out/Refrax.app"
+          echo "Before:"; du -sh "$APP"
+          # Keep English only: drop every other locale folder.
+          find "$APP" -type d -name '*.lproj' ! -name 'en.lproj' -prune -exec rm -rf {} +
+          # Strip debug symbols and local symbols from every Mach-O file.
+          find "$APP" -type f \( -name '*.dylib' -o -perm -u+x \) -print0 | \
+            while IFS= read -r -d '' f; do
+              if file "$f" | grep -q 'Mach-O'; then strip -S -x "$f" || true; fi
+            done
+          echo "After:"; du -sh "$APP"
+          echo "Largest files:"; du -ah "$APP" | sort -rh | head -25
+          KB=$(du -sk "$APP" | cut -f1)
+          echo "Total KB: $KB"
+          if [ "$KB" -ge 1048576 ]; then echo "Still 1 GB or more"; exit 1; fi
+
       - name: Upload Refrax.app
         uses: actions/upload-artifact@v4
         with:
