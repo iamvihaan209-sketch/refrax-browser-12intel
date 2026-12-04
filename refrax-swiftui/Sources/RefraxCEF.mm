@@ -8,6 +8,7 @@
 #include "include/cef_browser.h"
 #include "include/cef_client.h"
 #include "include/wrapper/cef_helpers.h"
+#include "include/wrapper/cef_library_loader.h"
 
 static BOOL g_context_ready = NO;
 static NSTimer* g_pump_timer = nil;
@@ -83,6 +84,15 @@ static CefRefPtr<RefraxApp> g_app;
 
 + (void)startEngine {
   g_pending = [NSMutableArray array];
+
+  // The CEF wrapper calls into the framework through pointers that this
+  // loader fills in. It must run before any other CEF call, and the loader
+  // must outlive CEF, so it is never freed.
+  static CefScopedLibraryLoader* loader = new CefScopedLibraryLoader();
+  if (!loader->LoadInMain()) {
+    NSLog(@"Could not load the CEF framework");
+    return;
+  }
 
   CefSettings settings;
   settings.no_sandbox = true;
